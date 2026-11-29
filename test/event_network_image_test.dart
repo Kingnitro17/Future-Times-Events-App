@@ -14,4 +14,9 @@ void main() {
     expect(EventNetworkImage.normalize('/events/image.jpg'), isNull);
     expect(EventNetworkImage.normalize('javascript:alert(1)'), isNull);
   });
+
+  test('accepts the production image proxy host', () {
+    const url = 'https://b2-image-proxy.sahwigate.workers.dev/event.jpg';
+    expect(EventNetworkImage.normalize(url), url);
+  });
 }
