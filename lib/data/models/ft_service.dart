@@ -27,6 +27,22 @@ class FtService {
   final bool isActive;
   final int sortOrder;
 
+  /// Bundled fallback keeps the marketplace useful on slow/offline networks.
+  String? get localAsset {
+    final name = this.name.toLowerCase();
+    final kind = category.toLowerCase();
+    if (name.contains('shoot') || kind.contains('target'))
+      return 'assets/images/paintball.png';
+    if (kind == 'audio' &&
+        !name.contains('mic') &&
+        !name.contains('microphone')) return 'assets/images/speakers.png';
+    if (kind == 'mascots') return 'assets/images/mascots.png';
+    if (kind == 'stages') return 'assets/images/stage.png';
+    if (kind == 'tents' && !name.contains('marquee'))
+      return 'assets/images/cabbana.png';
+    return null;
+  }
+
   factory FtService.fromSupabase(Map<String, dynamic> row) => FtService(
         id: row['id']?.toString() ?? '',
         name: row['name']?.toString() ?? '',

@@ -31,7 +31,22 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   @override
   Widget build(BuildContext context) => Scaffold(
         backgroundColor: AppColors.background,
-        appBar: AppBar(title: const Text('Notifications')),
+        appBar: AppBar(
+          title: const Text('Notifications'),
+          actions: [
+            ListenableBuilder(
+              listenable: widget.notificationRepository,
+              builder: (context, _) =>
+                  widget.notificationRepository.unreadCount == 0
+                      ? const SizedBox.shrink()
+                      : TextButton(
+                          onPressed: () => unawaited(
+                              widget.notificationRepository.markAllAsRead()),
+                          child: const Text('Mark all read'),
+                        ),
+            ),
+          ],
+        ),
         body: SafeArea(
           child: ListenableBuilder(
             listenable: widget.notificationRepository,

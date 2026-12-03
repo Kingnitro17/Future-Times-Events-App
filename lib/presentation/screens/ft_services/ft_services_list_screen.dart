@@ -142,8 +142,22 @@ class _FtServicesListScreenState extends State<FtServicesListScreen> {
         ),
       );
 
-  String _label(String value) =>
-      value.isEmpty ? value : '${value[0].toUpperCase()}${value.substring(1)}';
+  String _label(String value) {
+    switch (value.toLowerCase()) {
+      case 'audio':
+        return 'Speakers & sound systems';
+      case 'mascots':
+        return 'Mascots';
+      case 'target_shooting':
+        return 'Target Shooting';
+      case 'stages':
+        return 'Stage hire';
+      case 'tents':
+        return 'Cabana tent hire';
+      default:
+        return value;
+    }
+  }
 }
 
 class _CategoryChip extends StatelessWidget {

@@ -18,6 +18,7 @@ class EventSocialRow extends StatefulWidget {
   final SocialRepository socialRepository;
   final bool isSignedIn;
   final VoidCallback? onTap;
+
   /// Pass a [GlobalKey<EventSocialRowState>] to be able to call [reload] from outside.
   final GlobalKey<EventSocialRowState>? stateKey;
 

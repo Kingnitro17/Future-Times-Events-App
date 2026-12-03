@@ -37,7 +37,8 @@ class AdminRepository {
 
     final prices = {
       for (final type in ticketTypes)
-        type['id'].toString(): num.tryParse(type['price']?.toString() ?? '') ?? 0,
+        type['id'].toString():
+            num.tryParse(type['price']?.toString() ?? '') ?? 0,
     };
     const soldStatuses = {'issued', 'checked_in'};
     final sold = tickets
@@ -59,7 +60,8 @@ class AdminRepository {
       'pending_reviews': countEvents(const {'pending_review'}),
       'total_users': profiles.length,
       'total_organizers': profiles
-          .where((profile) => profile['role'] == 'organizer' ||
+          .where((profile) =>
+              profile['role'] == 'organizer' ||
               profile['role'] == 'super_admin')
           .length,
       'tickets_sold': sold.length,

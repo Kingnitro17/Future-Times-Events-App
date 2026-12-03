@@ -37,8 +37,7 @@ class WalletTicket {
   bool get isViewable => isActive || isUsed;
 
   /// Returns the database QR code or a deterministic fallback for viewable tickets.
-  String get effectiveQrPayload =>
-      qrPayload ?? 'FTE:$eventId:$ticketNumber';
+  String get effectiveQrPayload => qrPayload ?? 'FTE:$eventId:$ticketNumber';
 
   factory WalletTicket.fromSupabase(Map<String, dynamic> row) {
     final eventRaw = row['events'];

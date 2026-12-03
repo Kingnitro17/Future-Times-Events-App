@@ -60,7 +60,8 @@ void main() async {
   final authRepository = AuthRepository();
   await authRepository.initialize();
   final fcmService = FCMService();
-  await fcmService.initialize();
+  // Notifications are enhancement-only; never block the first Flutter frame.
+  unawaited(fcmService.initialize());
   var syncedFcmUserId = authRepository.user?.id;
   authRepository.addListener(() {
     final userId = authRepository.user?.id;

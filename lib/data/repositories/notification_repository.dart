@@ -79,6 +79,32 @@ class NotificationRepository extends ChangeNotifier {
     }
   }
 
+  Future<void> markAllAsRead() async {
+    final userId = _client.auth.currentUser?.id;
+    if (userId == null || _notifications.every((item) => item.read)) return;
+    await _client
+        .from('notifications')
+        .update({
+          'read': true,
+          'read_at': DateTime.now().toUtc().toIso8601String(),
+        })
+        .eq('user_id', userId)
+        .eq('read', false);
+    _notifications = _notifications
+        .map((n) => NotificationModel(
+              id: n.id,
+              title: n.title,
+              body: n.body,
+              type: n.type,
+              eventId: n.eventId,
+              payload: n.payload,
+              read: true,
+              createdAt: n.createdAt,
+            ))
+        .toList();
+    notifyListeners();
+  }
+
   Future<void> deleteNotification(String notificationId) async {
     try {
       await _client.from('notifications').delete().eq('id', notificationId);

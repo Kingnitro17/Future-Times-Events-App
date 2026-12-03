@@ -108,16 +108,18 @@ class _ServiceDetails extends StatelessWidget {
           borderRadius: BorderRadius.circular(20),
           child: AspectRatio(
             aspectRatio: 16 / 9,
-            child: service.imageUrl == null || service.imageUrl!.isEmpty
-                ? const _ServiceImageFallback()
-                : Image.network(
+            child: service.imageUrl != null && service.imageUrl!.isNotEmpty
+                ? Image.network(
                     service.imageUrl!,
                     fit: BoxFit.cover,
                     errorBuilder: (_, __, ___) => const _ServiceImageFallback(),
                     loadingBuilder: (_, child, progress) => progress == null
                         ? child
                         : const ColoredBox(color: AppColors.surfaceMuted),
-                  ),
+                  )
+                : service.localAsset != null
+                    ? Image.asset(service.localAsset!, fit: BoxFit.cover)
+                    : const _ServiceImageFallback(),
           ),
         ),
         const SizedBox(height: 18),

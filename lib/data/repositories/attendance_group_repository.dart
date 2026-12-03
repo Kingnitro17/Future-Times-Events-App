@@ -247,7 +247,8 @@ class AttendanceGroupRepository {
           .order('created_at', ascending: false);
       return rows.map((row) {
         final host = row['host'];
-        final hostMap = host is Map ? Map<String, dynamic>.from(host) : const {};
+        final hostMap =
+            host is Map ? Map<String, dynamic>.from(host) : const {};
         return <String, dynamic>{
           'id': row['id'],
           'name': row['name'],
@@ -262,12 +263,14 @@ class AttendanceGroupRepository {
             .select('id, name, member_count')
             .eq('event_id', eventId)
             .order('created_at', ascending: false);
-        return rows.map((row) => <String, dynamic>{
-          'id': row['id'],
-          'name': row['name'],
-          'member_count': row['member_count'] ?? 0,
-          'host_display_name': 'Host',
-        }).toList(growable: false);
+        return rows
+            .map((row) => <String, dynamic>{
+                  'id': row['id'],
+                  'name': row['name'],
+                  'member_count': row['member_count'] ?? 0,
+                  'host_display_name': 'Host',
+                })
+            .toList(growable: false);
       } catch (_) {
         return const [];
       }

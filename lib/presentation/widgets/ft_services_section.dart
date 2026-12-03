@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:shimmer/shimmer.dart';
 
 import '../../core/theme/app_colors.dart';
@@ -153,8 +154,20 @@ class _FtServicesSectionState extends State<FtServicesSection> {
       );
 
   String _categoryLabel(String category) {
-    if (category.isEmpty) return category;
-    return '${category[0].toUpperCase()}${category.substring(1)}';
+    switch (category.toLowerCase()) {
+      case 'audio':
+        return 'Speakers & sound systems';
+      case 'mascots':
+        return 'Mascots';
+      case 'target_shooting':
+        return 'Target Shooting';
+      case 'stages':
+        return 'Stage hire';
+      case 'tents':
+        return 'Cabana tent hire';
+      default:
+        return category;
+    }
   }
 }
 
@@ -231,17 +244,16 @@ class FtServiceCard extends StatelessWidget {
                     children: [
                       if (service.imageUrl != null &&
                           service.imageUrl!.trim().isNotEmpty)
-                        Image.network(
+                        CachedNetworkImage(
                           service.imageUrl!,
                           fit: BoxFit.cover,
-                          loadingBuilder: (context, child, progress) =>
-                              progress == null
-                                  ? child
-                                  : const ColoredBox(
-                                      color: AppColors.surfaceMuted),
+                          placeholder: (_, __) =>
+                              const ColoredBox(color: AppColors.surfaceMuted),
                           errorBuilder: (_, __, ___) =>
                               const _ServiceImageFallback(),
                         )
+                      else if (service.localAsset != null)
+                        Image.asset(service.localAsset!, fit: BoxFit.cover)
                       else
                         const _ServiceImageFallback(),
                       Positioned(
@@ -354,9 +366,22 @@ class FtServiceCard extends StatelessWidget {
         ),
       );
 
-  String _categoryLabel(String category) => category.isEmpty
-      ? 'Service'
-      : '${category[0].toUpperCase()}${category.substring(1)}';
+  String _categoryLabel(String category) {
+    switch (category.toLowerCase()) {
+      case 'audio':
+        return 'Speakers & sound systems';
+      case 'mascots':
+        return 'Mascots';
+      case 'target_shooting':
+        return 'Target Shooting';
+      case 'stages':
+        return 'Stage hire';
+      case 'tents':
+        return 'Cabana tent hire';
+      default:
+        return category.isEmpty ? 'Service' : category;
+    }
+  }
 }
 
 class _PriceAndHire extends StatelessWidget {

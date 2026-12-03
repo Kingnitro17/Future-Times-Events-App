@@ -14,6 +14,15 @@ class FtServicesRepository {
   static const _bookingSelection =
       '*,service:ft_services(name,image_url),event:events(title)';
 
+  static bool _isCustomerService(FtService service) {
+    final name = service.name.toLowerCase();
+    if (name.contains('mic') ||
+        name.contains('microphone') ||
+        name.contains('marquee')) return false;
+    return const {'audio', 'mascots', 'target_shooting', 'stages', 'tents'}
+        .contains(service.category.toLowerCase());
+  }
+
   Future<List<FtService>> listServices({String? category}) async {
     var query = _client.from('ft_services').select().eq('is_active', true);
     if (category != null && category.trim().isNotEmpty) {
@@ -22,6 +31,7 @@ class FtServicesRepository {
     final rows = await query.order('sort_order').order('name');
     return rows
         .map<FtService>((row) => FtService.fromSupabase(row))
+        .where(_isCustomerService)
         .toList(growable: false);
   }
 
@@ -38,9 +48,15 @@ class FtServicesRepository {
   }
 
   Future<FtService?> getService(String id) async {
-    final row =
-        await _client.from('ft_services').select().eq('id', id).maybeSingle();
-    return row == null ? null : FtService.fromSupabase(row);
+    final row = await _client
+        .from('ft_services')
+        .select()
+        .eq('id', id)
+        .eq('is_active', true)
+        .maybeSingle();
+    if (row == null) return null;
+    final service = FtService.fromSupabase(row);
+    return _isCustomerService(service) ? service : null;
   }
 
   Future<FtServiceAvailability> checkAvailability({

@@ -117,7 +117,8 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
         setState(() {
           _loading = false;
           if (_profile == null) {
-            _errorMessage = 'Could not load profile. Please check your connection.';
+            _errorMessage =
+                'Could not load profile. Please check your connection.';
           }
         });
       }
@@ -250,17 +251,19 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
                             color: AppColors.purple.withValues(alpha: 0.12),
-                            border: Border.all(color: AppColors.purple, width: 2.5),
+                            border:
+                                Border.all(color: AppColors.purple, width: 2.5),
                           ),
                           child: ClipOval(
-                            child: avatarUrl != null && avatarUrl.trim().isNotEmpty
-                                ? Image.network(
-                                    avatarUrl,
-                                    fit: BoxFit.cover,
-                                    errorBuilder: (_, __, ___) =>
-                                        _avatarFallback(name),
-                                  )
-                                : _avatarFallback(name),
+                            child:
+                                avatarUrl != null && avatarUrl.trim().isNotEmpty
+                                    ? Image.network(
+                                        avatarUrl,
+                                        fit: BoxFit.cover,
+                                        errorBuilder: (_, __, ___) =>
+                                            _avatarFallback(name),
+                                      )
+                                    : _avatarFallback(name),
                           ),
                         ),
                         const SizedBox(height: 14),
@@ -281,7 +284,8 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                                 padding: const EdgeInsets.symmetric(
                                     horizontal: 8, vertical: 3),
                                 decoration: BoxDecoration(
-                                  color: AppColors.purple.withValues(alpha: 0.12),
+                                  color:
+                                      AppColors.purple.withValues(alpha: 0.12),
                                   borderRadius: BorderRadius.circular(999),
                                 ),
                                 child: const Text(
@@ -332,16 +336,20 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                           height: 42,
                           child: _following
                               ? OutlinedButton.icon(
-                                  onPressed:
-                                      _followActionLoading ? null : _toggleFollow,
-                                  icon: const Icon(Icons.check_rounded, size: 18),
+                                  onPressed: _followActionLoading
+                                      ? null
+                                      : _toggleFollow,
+                                  icon:
+                                      const Icon(Icons.check_rounded, size: 18),
                                   label: const Text('Following',
                                       style: TextStyle(
                                           fontWeight: FontWeight.w800)),
                                   style: OutlinedButton.styleFrom(
-                                    side: const BorderSide(color: AppColors.purple),
+                                    side: const BorderSide(
+                                        color: AppColors.purple),
                                     shape: RoundedRectangleBorder(
-                                        borderRadius: BorderRadius.circular(999)),
+                                        borderRadius:
+                                            BorderRadius.circular(999)),
                                   ),
                                 )
                               : Container(

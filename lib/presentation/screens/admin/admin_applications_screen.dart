@@ -294,7 +294,8 @@ class _ApplicationCard extends StatelessWidget {
               children: [
                 Expanded(
                   child: Text(
-                    application['business_name']?.toString() ?? 'Unnamed business',
+                    application['business_name']?.toString() ??
+                        'Unnamed business',
                     style: const TextStyle(
                         fontSize: 17, fontWeight: FontWeight.w900),
                   ),
@@ -310,8 +311,8 @@ class _ApplicationCard extends StatelessWidget {
               spacing: 8,
               runSpacing: 6,
               children: [
-                _Meta(Icons.schedule_outlined,
-                    _date(application['created_at'])),
+                _Meta(
+                    Icons.schedule_outlined, _date(application['created_at'])),
                 if (application['contact_email'] != null)
                   _Meta(Icons.mail_outline,
                       application['contact_email'].toString()),
@@ -333,8 +334,7 @@ class _ApplicationCard extends StatelessWidget {
                 rejection.trim().isNotEmpty) ...[
               const SizedBox(height: 10),
               Text('Reason: $rejection',
-                  style: const TextStyle(
-                      color: AppColors.error, fontSize: 12)),
+                  style: const TextStyle(color: AppColors.error, fontSize: 12)),
             ],
             if (status == 'pending') ...[
               const SizedBox(height: 14),
@@ -400,8 +400,8 @@ class _StatusBadge extends StatelessWidget {
       ),
       child: Text(
         status.replaceAll('_', ' '),
-        style: TextStyle(
-            color: color, fontSize: 11, fontWeight: FontWeight.w800),
+        style:
+            TextStyle(color: color, fontSize: 11, fontWeight: FontWeight.w800),
       ),
     );
   }

@@ -368,8 +368,8 @@ class _RoleBadge extends StatelessWidget {
       ),
       child: Text(
         _roleLabels[role] ?? role,
-        style: TextStyle(
-            color: color, fontSize: 11, fontWeight: FontWeight.w800),
+        style:
+            TextStyle(color: color, fontSize: 11, fontWeight: FontWeight.w800),
       ),
     );
   }

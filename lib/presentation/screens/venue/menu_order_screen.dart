@@ -102,8 +102,7 @@ class _MenuOrderScreenState extends State<MenuOrderScreen> {
     return 'USD';
   }
 
-  int get _cartCount =>
-      _cart.values.fold(0, (sum, quantity) => sum + quantity);
+  int get _cartCount => _cart.values.fold(0, (sum, quantity) => sum + quantity);
 
   double get _cartTotal {
     var total = 0.0;
@@ -617,8 +616,7 @@ class _MenuCard extends StatelessWidget {
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
-                                  fontSize: 13.5,
-                                  fontWeight: FontWeight.w800)),
+                                  fontSize: 13.5, fontWeight: FontWeight.w800)),
                           if (description.isNotEmpty) ...[
                             const SizedBox(height: 3),
                             Flexible(
