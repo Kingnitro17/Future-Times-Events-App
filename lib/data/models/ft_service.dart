@@ -31,15 +31,23 @@ class FtService {
   String? get localAsset {
     final name = this.name.toLowerCase();
     final kind = category.toLowerCase();
-    if (name.contains('shoot') || kind.contains('target'))
+    if (name.contains('shoot') || kind.contains('target')) {
       return 'assets/images/paintball.png';
+    }
     if (kind == 'audio' &&
         !name.contains('mic') &&
-        !name.contains('microphone')) return 'assets/images/speakers.png';
-    if (kind == 'mascots') return 'assets/images/mascots.png';
-    if (kind == 'stages') return 'assets/images/stage.png';
-    if (kind == 'tents' && !name.contains('marquee'))
+        !name.contains('microphone')) {
+      return 'assets/images/speakers.png';
+    }
+    if (kind == 'mascots') {
+      return 'assets/images/mascots.png';
+    }
+    if (kind == 'stages') {
+      return 'assets/images/stage.png';
+    }
+    if (kind == 'tents' && !name.contains('marquee')) {
       return 'assets/images/cabbana.png';
+    }
     return null;
   }
 

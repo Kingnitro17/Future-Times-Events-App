@@ -245,12 +245,13 @@ class FtServiceCard extends StatelessWidget {
                       if (service.imageUrl != null &&
                           service.imageUrl!.trim().isNotEmpty)
                         CachedNetworkImage(
-                          service.imageUrl!,
+                          imageUrl: service.imageUrl!,
                           fit: BoxFit.cover,
                           placeholder: (_, __) =>
                               const ColoredBox(color: AppColors.surfaceMuted),
-                          errorBuilder: (_, __, ___) =>
-                              const _ServiceImageFallback(),
+                          errorWidget: (_, __, ___) => service.localAsset != null
+                              ? Image.asset(service.localAsset!, fit: BoxFit.cover)
+                              : const _ServiceImageFallback(),
                         )
                       else if (service.localAsset != null)
                         Image.asset(service.localAsset!, fit: BoxFit.cover)
