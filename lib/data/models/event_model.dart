@@ -131,4 +131,14 @@ extension EventModelX on EventModel {
 
   /// Alias for [startsAt] used in newer UI code.
   DateTime get date => startsAt;
+
+  /// Customer-facing visibility rule shared by online and cached event lists.
+  /// Events with no reliable end timestamp use the parser's documented
+  /// four-hour fallback window.
+  bool get isPubliclyActive {
+    if (status != 'published' && status != 'sold_out') return false;
+    return endDateTime.isAfter(DateTime.now());
+  }
+
+  DateTime get endDateTime => EventDateTime.toDateTime(end);
 }

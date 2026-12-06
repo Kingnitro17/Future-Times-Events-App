@@ -24,6 +24,7 @@ import '../widgets/common/premium_card.dart';
 import '../widgets/common/premium_chip.dart';
 import '../widgets/common/premium_button.dart';
 import '../widgets/common/skeleton.dart';
+import '../widgets/future_ai_discovery_panel.dart';
 
 class ExploreScreen extends StatefulWidget {
   const ExploreScreen({
@@ -322,6 +323,9 @@ class _ExploreScreenState extends State<ExploreScreen> {
               child: CustomScrollView(
                 physics: const AlwaysScrollableScrollPhysics(),
                 slivers: [
+                  SliverToBoxAdapter(
+                    child: FutureAiDiscoveryPanel(events: loadedEvents),
+                  ),
                   SliverToBoxAdapter(
                     child: Padding(
                       padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),

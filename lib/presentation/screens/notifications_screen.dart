@@ -7,24 +7,32 @@ import 'package:intl/intl.dart';
 import '../../core/theme/app_colors.dart';
 import '../../data/models/social_models.dart';
 import '../../data/repositories/notification_repository.dart';
+import '../../data/repositories/auth_repository.dart';
+import '../../services/notifications/notification_destination_resolver.dart';
 import '../widgets/common/empty_state.dart';
 
 class NotificationsScreen extends StatefulWidget {
   const NotificationsScreen({
     super.key,
     required this.notificationRepository,
+    required this.authRepository,
   });
 
   final NotificationRepository notificationRepository;
+  final AuthRepository authRepository;
 
   @override
   State<NotificationsScreen> createState() => _NotificationsScreenState();
 }
 
 class _NotificationsScreenState extends State<NotificationsScreen> {
+  String _section = 'All activity';
+  late final NotificationDestinationResolver _resolver;
   @override
   void initState() {
     super.initState();
+    _resolver =
+        NotificationDestinationResolver(authRepository: widget.authRepository);
     unawaited(widget.notificationRepository.fetchNotifications());
   }
 
@@ -75,12 +83,15 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                 );
               }
 
+              final visible =
+                  repo.notifications.where(_matchesSection).toList();
+
               final cutoff = DateTime.now().subtract(const Duration(days: 1));
-              final newItems = repo.notifications
+              final newItems = visible
                   .where((item) =>
                       item.createdAt != null && item.createdAt!.isAfter(cutoff))
                   .toList();
-              final earlierItems = repo.notifications
+              final earlierItems = visible
                   .where((item) =>
                       item.createdAt == null ||
                       !item.createdAt!.isAfter(cutoff))
@@ -91,6 +102,38 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                 child: ListView(
                   padding: const EdgeInsets.all(16),
                   children: [
+                    SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Row(
+                        children: [
+                          for (final section in const [
+                            'Action required',
+                            'Unread',
+                            'All activity',
+                            'Social',
+                            'Events',
+                            'Tickets',
+                            'Services',
+                            'Administration',
+                          ])
+                            Padding(
+                              padding: const EdgeInsets.only(right: 8),
+                              child: ChoiceChip(
+                                label: Text(section),
+                                selected: _section == section,
+                                onSelected: (_) =>
+                                    setState(() => _section = section),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    if (visible.isEmpty)
+                      const Padding(
+                        padding: EdgeInsets.only(top: 32),
+                        child: Center(child: Text('Nothing in this section.')),
+                      ),
                     if (repo.lastError != null)
                       Padding(
                         padding: const EdgeInsets.only(bottom: 12),
@@ -121,6 +164,40 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
           ),
         ),
       );
+
+  bool _matchesSection(NotificationModel item) {
+    final type = (item.type ?? '').toLowerCase();
+    final entity = (item.entityType ?? '').toLowerCase();
+    switch (_section) {
+      case 'Unread':
+        return !item.read;
+      case 'Social':
+        return type.contains('friend') ||
+            type.contains('follow') ||
+            entity.contains('friend');
+      case 'Events':
+        return type.contains('event') || item.eventId != null;
+      case 'Tickets':
+        return type.contains('ticket');
+      case 'Services':
+        return type.contains('hire') ||
+            type.contains('booking') ||
+            entity.contains('booking');
+      case 'Administration':
+        return type.contains('admin') ||
+            type.contains('approval') ||
+            type.contains('quotation');
+      case 'Action required':
+        return !item.read &&
+            (type.contains('request') ||
+                type.contains('approval') ||
+                type.contains('quote') ||
+                type.contains('payment') ||
+                type.contains('booking'));
+      default:
+        return true;
+    }
+  }
 
   Widget _notificationTile(
     NotificationRepository repository,
@@ -228,12 +305,14 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   ) async {
     try {
       if (!item.read) await repository.markAsRead(item.id);
+      final destination = await _resolver.resolve(item);
       if (!mounted) return;
-      final route = item.payload['route']?.toString();
-      if (route != null && route.startsWith('/') && !route.startsWith('//')) {
-        context.push(route);
-      } else if (item.eventId != null && item.eventId!.isNotEmpty) {
-        context.push('/event/${Uri.encodeComponent(item.eventId!)}');
+      if (destination == null) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+            content:
+                Text('This item is unavailable or no longer accessible.')));
+      } else {
+        context.push(destination);
       }
     } catch (error) {
       if (!mounted) return;
@@ -276,6 +355,13 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         return Icons.event_rounded;
       case 'group_invite':
         return Icons.group_add_rounded;
+      case 'friend_request':
+        return Icons.person_add_alt_1_rounded;
+      case 'hire_requested':
+      case 'booking_status':
+        return Icons.handyman_rounded;
+      case 'quotation':
+        return Icons.request_quote_rounded;
       default:
         return Icons.notifications_rounded;
     }

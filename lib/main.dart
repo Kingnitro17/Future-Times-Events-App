@@ -26,6 +26,9 @@ import 'data/repositories/admin_repository.dart';
 import 'logic/blocs/event/event_bloc.dart';
 import 'data/services/realtime_service.dart';
 import 'data/services/fcm_service.dart';
+import 'data/services/offline_store.dart';
+import 'data/services/connectivity_service.dart';
+import 'presentation/widgets/connectivity_banner.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -56,8 +59,12 @@ void main() async {
   );
 
   // ── Repositories ──────────────────────────────────────────────────────────
-  final eventRepository = EventRepository();
-  final authRepository = AuthRepository();
+  final offlineStore = createOfflineStore();
+  final connectivityService = ConnectivityService(
+    healthUri: Uri.parse(AppConfig.supabaseUrl + '/rest/v1/'),
+  )..start();
+  final eventRepository = EventRepository(offlineStore: offlineStore);
+  final authRepository = AuthRepository(offlineStore: offlineStore);
   await authRepository.initialize();
   final fcmService = FCMService();
   // Notifications are enhancement-only; never block the first Flutter frame.
@@ -75,8 +82,13 @@ void main() async {
   final socialRepository = SocialRepository();
   final savedEventsRepository =
       SavedEventsRepository(authRepository: authRepository);
-  final ticketRepository = TicketRepository(authRepository: authRepository);
-  final paymentRepository = PaymentRepository();
+  final ticketRepository = TicketRepository(
+    authRepository: authRepository,
+    offlineStore: offlineStore,
+    connectivity: connectivityService,
+  );
+  final paymentRepository =
+      PaymentRepository(connectivity: connectivityService);
   final rideRepository = RideRepository();
   final groupRepository = AttendanceGroupRepository();
   final venueCommerceRepository = VenueCommerceRepository();
@@ -87,14 +99,17 @@ void main() async {
     rideRepository: rideRepository,
     venueCommerceRepository: venueCommerceRepository,
   );
-  final notificationRepository = NotificationRepository();
+  final notificationRepository =
+      NotificationRepository(offlineStore: offlineStore);
   final organizerRepository =
       OrganizerRepository(authRepository: authRepository);
   final adminRepository = AdminRepository();
 
   if (authRepository.isSignedIn) {
-    await savedEventsRepository.load();
-    await notificationRepository.fetchNotifications();
+    // These enrichments are non-critical. Home can render from cache or
+    // anonymous event data immediately while they refresh in the background.
+    unawaited(savedEventsRepository.load());
+    unawaited(notificationRepository.fetchNotifications());
   }
 
   // Centralized Supabase Realtime Service
@@ -123,6 +138,7 @@ void main() async {
     organizerRepository: organizerRepository,
     ticketRepository: ticketRepository,
     walletRepository: walletRepository,
+    connectivityService: connectivityService,
     rideRepository: rideRepository,
     groupRepository: groupRepository,
     venueCommerceRepository: venueCommerceRepository,
@@ -186,6 +202,7 @@ class FutureTimesApp extends StatefulWidget {
     required this.organizerRepository,
     required this.ticketRepository,
     required this.walletRepository,
+    required this.connectivityService,
     required this.rideRepository,
     required this.groupRepository,
     required this.venueCommerceRepository,
@@ -203,6 +220,7 @@ class FutureTimesApp extends StatefulWidget {
   final OrganizerRepository organizerRepository;
   final TicketRepository ticketRepository;
   final WalletRepository walletRepository;
+  final ConnectivityService connectivityService;
   final RideRepository rideRepository;
   final AttendanceGroupRepository groupRepository;
   final VenueCommerceRepository venueCommerceRepository;
@@ -243,11 +261,23 @@ class _FutureTimesAppState extends State<FutureTimesApp> {
     return BlocProvider(
       create: (_) => EventBloc(repository: widget.eventRepository),
       child: MaterialApp.router(
+        builder: (context, child) => Column(
+          children: [
+            ConnectivityBanner(service: widget.connectivityService),
+            Expanded(child: child ?? const SizedBox.shrink()),
+          ],
+        ),
         title: 'Future Times Events',
         debugShowCheckedModeBanner: false,
         theme: AppTheme.lightTheme,
         routerConfig: _router,
       ),
     );
+  }
+
+  @override
+  void dispose() {
+    widget.connectivityService.dispose();
+    super.dispose();
   }
 }

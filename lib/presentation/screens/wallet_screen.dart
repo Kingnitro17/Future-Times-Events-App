@@ -33,11 +33,15 @@ class _WalletScreenState extends State<WalletScreen> {
   StreamSubscription<List<WalletItem>>? _feedSubscription;
   List<WalletItem> _items = const [];
   String _filter = 'All';
+  DateTime? _ticketSyncTime;
 
   @override
   void initState() {
     super.initState();
     _feedFuture = _loadFeed();
+    widget.walletRepository.getCachedTicketSyncTime().then((value) {
+      if (mounted) setState(() => _ticketSyncTime = value);
+    });
     _feedSubscription = widget.walletRepository.watchFeed().listen(
           _mergeRealtime,
           onError: (_) {},
@@ -115,6 +119,19 @@ class _WalletScreenState extends State<WalletScreen> {
                   value: _filter,
                   onChanged: (value) => setState(() => _filter = value),
                 )),
+                if (_ticketSyncTime != null)
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(18, 0, 18, 12),
+                      child: Text(
+                        'Tickets last synced ' +
+                            _ticketSyncTime!.toLocal().toString() +
+                            '. Offline copies are for display only; admission '
+                                'eligibility is confirmed online at the gate.',
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                    ),
+                  ),
                 if (items.isEmpty)
                   const SliverFillRemaining(
                     hasScrollBody: false,

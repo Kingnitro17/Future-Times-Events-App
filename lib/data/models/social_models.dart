@@ -124,6 +124,8 @@ class NotificationModel {
     required this.body,
     this.type,
     this.eventId,
+    this.entityType,
+    this.entityId,
     this.payload = const {},
     this.read = false,
     this.createdAt,
@@ -134,6 +136,8 @@ class NotificationModel {
   final String body;
   final String? type;
   final String? eventId;
+  final String? entityType;
+  final String? entityId;
   final Map<String, dynamic> payload;
   final bool read;
   final DateTime? createdAt;
@@ -153,6 +157,12 @@ class NotificationModel {
       eventId: json['event_id']?.toString() ??
           payload['event_id']?.toString() ??
           payload['eventId']?.toString(),
+      entityType:
+          json['entity_type']?.toString() ?? payload['entity_type']?.toString(),
+      entityId: json['entity_id']?.toString() ??
+          payload['entity_id']?.toString() ??
+          payload['booking_id']?.toString() ??
+          payload['request_id']?.toString(),
       payload: payload,
       read: json['read'] == true ||
           json['is_read'] == true ||

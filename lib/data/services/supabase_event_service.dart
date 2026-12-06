@@ -53,7 +53,10 @@ class SupabaseEventService {
       final rows = await request
           .order('date', ascending: true)
           .range(from, from + pageSize - 1);
-      final events = rows.map<EventModel>(eventFromSupabaseRow).toList();
+      final events = rows
+          .map<EventModel>(eventFromSupabaseRow)
+          .where((event) => event.isPubliclyActive)
+          .toList(growable: false);
       return EventListResponse(
         events: events,
         pagination: PaginationMeta(
@@ -91,7 +94,11 @@ class SupabaseEventService {
           .eq('is_active', true)
           .eq('is_visible', true)
           .order('sort_order', ascending: true);
-      return eventFromSupabaseRow(row).copyWith(
+      final event = eventFromSupabaseRow(row);
+      if (!event.isPubliclyActive) {
+        throw const DataFailure('This event is no longer available.');
+      }
+      return event.copyWith(
         ticketClasses: ticketRows.map<TicketClass>(_mapTicketType).toList(),
       );
     } on PostgrestException catch (error) {
@@ -110,7 +117,10 @@ class SupabaseEventService {
           .inFilter('id', values)
           .eq('status', 'published')
           .order('date', ascending: true);
-      return rows.map<EventModel>(eventFromSupabaseRow).toList();
+      return rows
+          .map<EventModel>(eventFromSupabaseRow)
+          .where((event) => event.isPubliclyActive)
+          .toList(growable: false);
     } on PostgrestException catch (error) {
       throw DataFailure('Saved events could not be loaded.',
           code: error.code, cause: error);
@@ -142,12 +152,13 @@ class SupabaseEventService {
 EventModel eventFromSupabaseRow(Map<String, dynamic> row) {
   final date = row['date']?.toString() ?? '';
   final startTime = row['time']?.toString() ?? '00:00:00';
-  final endTime = row['end_time']?.toString() ?? startTime;
+  final endTime = row['end_time']?.toString();
   final price = double.tryParse(row['price']?.toString() ?? '') ?? 0;
   final fallbackStart = '${date}T$startTime';
-  final fallbackEnd = '${date}T$endTime';
   final start = row['starts_at']?.toString() ?? fallbackStart;
-  final end = row['ends_at']?.toString() ?? fallbackEnd;
+  final end = row['ends_at']?.toString() ??
+      DateTime.tryParse(start)?.add(const Duration(hours: 4)).toIso8601String() ??
+      '${date}T${endTime ?? startTime}';
   final timezone = row['timezone']?.toString() ?? 'Africa/Harare';
   final image = row['image_url']?.toString() ?? '';
   return EventModel(

@@ -18,7 +18,9 @@ class FtServicesRepository {
     final name = service.name.toLowerCase();
     if (name.contains('mic') ||
         name.contains('microphone') ||
-        name.contains('marquee')) return false;
+        name.contains('marquee')) {
+      return false;
+    }
     return const {'audio', 'mascots', 'target_shooting', 'stages', 'tents'}
         .contains(service.category.toLowerCase());
   }
@@ -100,6 +102,31 @@ class FtServicesRepository {
     return result.toString();
   }
 
+  Future<String> requestIndependentBooking({
+    required String serviceId,
+    required int quantity,
+    required DateTime start,
+    required DateTime end,
+    required String idempotencyKey,
+    String? notes,
+  }) async {
+    final result = await _client.rpc(
+      'request_independent_service_booking',
+      params: {
+        'p_service_id': serviceId,
+        'p_quantity': quantity,
+        'p_start_time': start.toUtc().toIso8601String(),
+        'p_end_time': end.toUtc().toIso8601String(),
+        'p_notes': notes,
+        'p_idempotency_key': idempotencyKey,
+      },
+    );
+    if (result == null || result.toString().isEmpty) {
+      throw StateError('Independent hire request did not return a booking id.');
+    }
+    return result.toString();
+  }
+
   Future<String> confirmBooking({
     required String bookingId,
     required String paymentTransactionId,
@@ -124,7 +151,7 @@ class FtServicesRepository {
     final rows = await _client
         .from('ft_service_bookings')
         .select(_bookingSelection)
-        .eq('organizer_id', userId)
+        .or('organizer_id.eq.$userId,customer_id.eq.$userId')
         .order('created_at', ascending: false)
         .limit(limit);
     return rows
@@ -146,11 +173,6 @@ class FtServicesRepository {
     if (userId == null) return Stream.value(const []);
     return _watchBookings(
       channelName: 'public:ft_service_bookings:organizer:$userId',
-      filter: PostgresChangeFilter(
-        type: PostgresChangeFilterType.eq,
-        column: 'organizer_id',
-        value: userId,
-      ),
       load: myBookings,
     );
   }
@@ -163,6 +185,28 @@ class FtServicesRepository {
         .order('created_at', ascending: true);
     return rows
         .map<FtServiceBooking>((row) => FtServiceBooking.fromSupabase(row))
+        .toList(growable: false);
+  }
+
+  Future<List<FtServiceBooking>> adminSearchBookings({
+    int limit = 50,
+    int offset = 0,
+    String? status,
+    String? search,
+    DateTime? from,
+    DateTime? to,
+  }) async {
+    final rows = await _client.rpc('admin_search_service_bookings', params: {
+      'p_limit': limit,
+      'p_offset': offset,
+      'p_status': status,
+      'p_search': search,
+      'p_from': from?.toUtc().toIso8601String(),
+      'p_to': to?.toUtc().toIso8601String(),
+    });
+    return (rows as List)
+        .map((row) => FtServiceBooking.fromSupabase(
+            Map<String, dynamic>.from(row as Map)))
         .toList(growable: false);
   }
 

@@ -58,3 +58,8 @@ java_pid*.hprof
 key.properties
 *.jks
 *.keystore
+
+*.apk
+*.aab
+/release-backup-*/
+/release-staging-*/

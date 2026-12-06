@@ -41,6 +41,9 @@ class WalletRepository {
   final FtServicesRepository _ftServices;
   final SupabaseClient _client;
 
+  Future<DateTime?> getCachedTicketSyncTime() =>
+      _tickets.getCachedTicketSyncTime();
+
   Future<List<WalletItem>> getFeed({int limit = 50}) async {
     final tickets = await _tickets.getMyTickets();
     final payments = await _payments.getMyTransactions(limit: 20);

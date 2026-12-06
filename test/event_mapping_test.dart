@@ -39,7 +39,7 @@ void main() {
     });
 
     expect(event.start.local, '2026-10-01T09:00:00');
-    expect(event.end.local, '2026-10-01T11:00:00');
+    expect(event.end.local, '2026-10-01T13:00:00.000');
     expect(event.venue?.name, 'Community Hall');
     expect(event.isFree, isTrue);
   });

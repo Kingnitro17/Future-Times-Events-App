@@ -3,11 +3,14 @@ import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/errors/app_failure.dart';
 import '../../services/roles/role_service.dart';
+import '../services/offline_store.dart';
 
 class AuthRepository extends ChangeNotifier {
-  AuthRepository({SupabaseClient? client})
-      : _client = client ?? Supabase.instance.client;
+  AuthRepository({SupabaseClient? client, OfflineStore? offlineStore})
+      : _client = client ?? Supabase.instance.client,
+        _offlineStore = offlineStore ?? createOfflineStore();
   final SupabaseClient _client;
+  final OfflineStore _offlineStore;
   StreamSubscription<AuthState>? _subscription;
   User? _user;
   Map<String, dynamic>? _profile;
@@ -48,7 +51,11 @@ class AuthRepository extends ChangeNotifier {
   }
 
   Future<void> _synchronize(Session? session) async {
+    final previousUserId = _user?.id;
     _user = session?.user;
+    if (previousUserId != null && previousUserId != _user?.id) {
+      await _offlineStore.removeUser(previousUserId);
+    }
     _profile = null;
     _profileError = null;
     _profileLoading = _user != null;

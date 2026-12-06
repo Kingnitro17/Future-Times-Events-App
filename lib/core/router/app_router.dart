@@ -16,6 +16,8 @@ import '../../data/repositories/notification_repository.dart';
 import '../../data/repositories/organizer_repository.dart';
 import '../../presentation/screens/organizer/organizer_home_screen.dart';
 import '../../presentation/screens/organizer/organizer_events_screen.dart';
+import '../../presentation/screens/organizer/organizer_workspace_screen.dart';
+import '../../presentation/screens/personal/personal_workspace_screen.dart';
 import '../../presentation/screens/organizer/edit_event_screen.dart';
 import '../../presentation/screens/organizer/organizer_event_detail_screen.dart';
 import '../../presentation/screens/organizer/organizer_products_screen.dart';
@@ -45,6 +47,9 @@ import '../../presentation/screens/groups/group_detail_screen.dart';
 import '../../presentation/screens/groups/invites_inbox_screen.dart';
 import '../../data/repositories/admin_repository.dart';
 import '../../presentation/screens/admin/admin_home_screen.dart';
+import '../../presentation/screens/admin/admin_hires_screen.dart';
+import '../../presentation/screens/admin/quotation_studio_screen.dart';
+import '../../presentation/screens/quotation_detail_screen.dart';
 import '../../presentation/screens/admin/admin_reviews_screen.dart';
 import '../../presentation/screens/admin/admin_events_screen.dart';
 import '../../presentation/screens/admin/admin_event_detail_screen.dart';
@@ -71,7 +76,6 @@ import '../../presentation/screens/register_screen.dart';
 import '../../presentation/screens/auth/verify_email_screen.dart';
 import '../../presentation/screens/tickets_screen.dart';
 import '../../presentation/screens/saved_events_screen.dart';
-import '../../presentation/screens/friends_screen.dart';
 import '../../presentation/screens/organizers_screen.dart';
 import '../../presentation/screens/organizer_detail_screen.dart';
 import '../../presentation/screens/notifications_screen.dart';
@@ -79,6 +83,11 @@ import '../../presentation/screens/user_profile_screen.dart';
 import '../../presentation/screens/ft_services/ft_services_list_screen.dart';
 import '../../presentation/screens/ft_services/ft_service_detail_screen.dart';
 import '../../presentation/screens/product_preorder_screen.dart';
+import '../../presentation/screens/network_screen.dart';
+import '../../presentation/screens/hire_request_screen.dart';
+import '../../presentation/screens/my_hires_screen.dart';
+import '../../presentation/screens/hire_detail_screen.dart';
+import '../../presentation/screens/spaces_screen.dart';
 
 class AppShell extends StatelessWidget {
   const AppShell({super.key, required this.navigationShell});
@@ -583,7 +592,36 @@ GoRouter buildAppRouter({
       ),
       GoRoute(
         path: '/friends',
-        builder: (_, __) => FriendsScreen(socialRepository: socialRepository),
+        builder: (_, __) => NetworkScreen(repository: socialRepository),
+      ),
+      GoRoute(
+        path: '/network',
+        builder: (_, __) => NetworkScreen(repository: socialRepository),
+      ),
+      GoRoute(
+        path: '/spaces',
+        builder: (_, __) => SpacesScreen(authRepository: authRepository),
+      ),
+      GoRoute(
+        path: '/personal/space',
+        builder: (_, __) =>
+            PersonalWorkspaceScreen(authRepository: authRepository),
+      ),
+      GoRoute(
+        path: '/hire-request/:id',
+        builder: (_, state) => HireRequestScreen(
+          serviceId: state.pathParameters['id']!,
+        ),
+      ),
+      GoRoute(
+        path: '/my-hires',
+        builder: (_, __) => const MyHiresScreen(),
+      ),
+      GoRoute(
+        path: '/my-hires/:id',
+        builder: (_, state) => HireDetailScreen(
+          bookingId: state.pathParameters['id']!,
+        ),
       ),
       GoRoute(
         path: '/organizers',
@@ -608,8 +646,10 @@ GoRouter buildAppRouter({
       ),
       GoRoute(
         path: '/notifications',
-        builder: (_, __) =>
-            NotificationsScreen(notificationRepository: notificationRepository),
+        builder: (_, __) => NotificationsScreen(
+          notificationRepository: notificationRepository,
+          authRepository: authRepository,
+        ),
       ),
       GoRoute(
         path: '/events/:slug',
@@ -695,6 +735,44 @@ GoRouter buildAppRouter({
         ),
       ),
       GoRoute(
+        path: '/admin/hires/:id',
+        redirect: (context, state) async {
+          final userId = authRepository.user?.id;
+          final allowed =
+              userId != null && await RoleService.instance.isSuperAdmin(userId);
+          return allowed ? null : '/profile';
+        },
+        builder: (_, state) => AdminHireDetailScreen(
+          bookingId: state.pathParameters['id']!,
+        ),
+      ),
+      GoRoute(
+        path: '/admin/quotations/new/:bookingId',
+        redirect: (context, state) async {
+          final userId = authRepository.user?.id;
+          final allowed = userId != null &&
+              await RoleService.instance.isActivePlatformAdmin(userId);
+          return allowed ? null : '/profile';
+        },
+        builder: (_, state) => QuotationStudioScreen(
+            bookingId: state.pathParameters['bookingId']!),
+      ),
+      GoRoute(
+        path: '/quotations/:id',
+        builder: (_, state) =>
+            QuotationDetailScreen(quotationId: state.pathParameters['id']!),
+      ),
+      GoRoute(
+        path: '/admin/hires',
+        redirect: (context, state) async {
+          final userId = authRepository.user?.id;
+          final allowed =
+              userId != null && await RoleService.instance.isSuperAdmin(userId);
+          return allowed ? null : '/profile';
+        },
+        builder: (_, __) => const AdminHiresScreen(),
+      ),
+      GoRoute(
         path: '/organizer/apply',
         redirect: (context, state) =>
             authRepository.currentRole == 'user' ? null : '/profile',
@@ -748,6 +826,13 @@ GoRouter buildAppRouter({
           authRepository: authRepository,
           organizerRepository: organizerRepository,
         ),
+      ),
+      GoRoute(
+        path: '/organizer/space',
+        redirect: (context, state) =>
+            _organizerToolsRedirect(authRepository, state),
+        builder: (_, __) =>
+            OrganizerWorkspaceScreen(authRepository: authRepository),
       ),
       GoRoute(
         path: '/organizer/events/new',

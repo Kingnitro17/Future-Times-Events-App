@@ -64,4 +64,13 @@ class RoleService {
     final role = await getRole(userId);
     return role == 'super_admin';
   }
+
+  Future<bool> isActivePlatformAdmin(String userId) async {
+    if (_client.auth.currentUser?.id != userId) return false;
+    try {
+      return await _client.rpc('is_active_platform_admin') == true;
+    } catch (_) {
+      return false;
+    }
+  }
 }

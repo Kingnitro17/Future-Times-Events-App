@@ -1,18 +1,28 @@
+import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/errors/app_failure.dart';
 import '../models/wallet_ticket.dart';
 import 'auth_repository.dart';
+import '../services/offline_store.dart';
+import '../services/connectivity_service.dart';
 
 class TicketRepository {
   TicketRepository(
-      {required AuthRepository authRepository, SupabaseClient? client})
+      {required AuthRepository authRepository,
+      SupabaseClient? client,
+      OfflineStore? offlineStore,
+      ConnectivityService? connectivity})
       : _auth = authRepository,
-        _client = client ?? Supabase.instance.client;
+        _client = client ?? Supabase.instance.client,
+        _offlineStore = offlineStore ?? createOfflineStore(),
+        _connectivity = connectivity;
 
   final AuthRepository _auth;
   final SupabaseClient _client;
+  final OfflineStore _offlineStore;
+  final ConnectivityService? _connectivity;
 
   static const _selection = '''
     id,ticket_id,ticket_number,event_id,status,issued_at,purchased_at,
@@ -26,15 +36,18 @@ class TicketRepository {
   Future<List<WalletTicket>> getMyTickets() async {
     final user = _auth.user;
     if (user == null) return const [];
+    final userId = user.id;
     try {
       // 1. Try RPC get_my_ticket_wallet() first
       final rpcRes = await _client.rpc('get_my_ticket_wallet');
       if (rpcRes is List) {
-        return rpcRes
+        final tickets = rpcRes
             .map(
                 (row) => WalletTicket.fromSupabase(row as Map<String, dynamic>))
             .toList()
           ..sort((a, b) => b.issuedAt.compareTo(a.issuedAt));
+        await _cacheTickets(userId, tickets);
+        return tickets;
       }
     } catch (error) {
       if (kDebugMode) {
@@ -62,10 +75,61 @@ class TicketRepository {
       }
       final tickets = unique.values.map(WalletTicket.fromSupabase).toList()
         ..sort((a, b) => b.issuedAt.compareTo(a.issuedAt));
+      await _cacheTickets(userId, tickets);
       return tickets;
     } on PostgrestException catch (error) {
       if (kDebugMode) debugPrint('[tickets] wallet failed: ${error.code}');
-      throw const DataFailure('Your tickets could not be loaded. Try again.');
+      return await _cachedTickets(userId) ??
+          (throw const DataFailure(
+              'Your tickets could not be loaded. Connect to refresh.'));
+    }
+  }
+
+  Future<void> _cacheTickets(String userId, List<WalletTicket> tickets) async {
+    if (_auth.user?.id != userId) return;
+    await _offlineStore.put(
+      namespace: 'tickets',
+      key: 'wallet',
+      userId: userId,
+      payload: jsonEncode({
+        'saved_at': DateTime.now().toUtc().toIso8601String(),
+        'tickets': tickets.map((ticket) => ticket.toJson()).toList(),
+      }),
+    );
+  }
+
+  Future<DateTime?> getCachedTicketSyncTime() async {
+    final userId = _auth.user?.id;
+    if (userId == null) return null;
+    final raw = await _offlineStore.get(
+        namespace: 'tickets', key: 'wallet', userId: userId);
+    if (raw == null) return null;
+    try {
+      return DateTime.tryParse(
+          (jsonDecode(raw) as Map<String, dynamic>)['saved_at'].toString());
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<List<WalletTicket>?> _cachedTickets(String userId) async {
+    if (_auth.user?.id != userId) return null;
+    final raw = await _offlineStore.get(
+      namespace: 'tickets',
+      key: 'wallet',
+      userId: userId,
+    );
+    if (raw == null) return null;
+    try {
+      final decoded = jsonDecode(raw);
+      final rows = decoded is List
+          ? decoded
+          : (decoded as Map<String, dynamic>)['tickets'] as List<dynamic>;
+      return rows
+          .map((row) => WalletTicket.fromJson(row as Map<String, dynamic>))
+          .toList(growable: false);
+    } catch (_) {
+      return null;
     }
   }
 
@@ -211,6 +275,13 @@ class TicketRepository {
     String? gate,
     String? eventId,
   }) async {
+    if (_connectivity?.isOffline == true) {
+      return {
+        'valid': false,
+        'message':
+            'An internet connection is required for authoritative check-in.',
+      };
+    }
     final clean = qrPayload.trim();
     if (clean.isEmpty) {
       return {'valid': false, 'message': 'Empty QR payload.'};
@@ -237,7 +308,15 @@ class TicketRepository {
       }
     }
 
-    // 2. Direct table fallback for verification
+    // Client-side read/update fallback removed intentionally: admission must
+    // remain server-authoritative and atomic under concurrent scans.
+    return {
+      'valid': false,
+      'message':
+          'Authoritative ticket validation is unavailable. Check connection.',
+    };
+
+    /*
     try {
       var query = _client.from('tickets').select(
           'id, ticket_number, status, attendee_name, checked_in_at, event_id');
@@ -286,5 +365,6 @@ class TicketRepository {
         'message': 'Verification could not be completed. Check connection.'
       };
     }
+    */
   }
 }

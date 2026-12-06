@@ -4,6 +4,8 @@ class FtServiceBooking {
     required this.serviceId,
     required this.eventId,
     required this.organizerId,
+    this.customerId,
+    this.bookingReference,
     required this.quantity,
     required this.startTime,
     required this.endTime,
@@ -26,6 +28,8 @@ class FtServiceBooking {
   final String serviceId;
   final String eventId;
   final String organizerId;
+  final String? customerId;
+  final String? bookingReference;
   final int quantity;
   final DateTime startTime;
   final DateTime endTime;
@@ -51,6 +55,8 @@ class FtServiceBooking {
       serviceId: row['service_id']?.toString() ?? '',
       eventId: row['event_id']?.toString() ?? '',
       organizerId: row['organizer_id']?.toString() ?? '',
+      customerId: row['customer_id']?.toString(),
+      bookingReference: row['booking_reference']?.toString(),
       quantity: _asInt(row['quantity'], fallback: 1),
       startTime: _asDate(row['start_time']),
       endTime: _asDate(row['end_time']),
@@ -77,6 +83,8 @@ class FtServiceBooking {
         'service_id': serviceId,
         'event_id': eventId,
         'organizer_id': organizerId,
+        'customer_id': customerId,
+        'booking_reference': bookingReference,
         'quantity': quantity,
         'start_time': startTime.toIso8601String(),
         'end_time': endTime.toIso8601String(),
@@ -97,6 +105,8 @@ class FtServiceBooking {
     String? serviceId,
     String? eventId,
     String? organizerId,
+    String? customerId,
+    String? bookingReference,
     int? quantity,
     DateTime? startTime,
     DateTime? endTime,
@@ -119,6 +129,8 @@ class FtServiceBooking {
         serviceId: serviceId ?? this.serviceId,
         eventId: eventId ?? this.eventId,
         organizerId: organizerId ?? this.organizerId,
+        customerId: customerId ?? this.customerId,
+        bookingReference: bookingReference ?? this.bookingReference,
         quantity: quantity ?? this.quantity,
         startTime: startTime ?? this.startTime,
         endTime: endTime ?? this.endTime,

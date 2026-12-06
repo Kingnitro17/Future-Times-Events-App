@@ -82,7 +82,6 @@ class SocialRepository {
 
     // ── Fallback: direct table query ─────────────────────────────────────
     try {
-      final userId = _client.auth.currentUser?.id;
       final rows = await _client
           .from('rsvps')
           .select(
@@ -102,35 +101,12 @@ class SocialRepository {
           .take(3)
           .toList();
 
-      List<String> friendAvatars = [];
-      int friendCount = 0;
-      if (userId != null) {
-        final friendIds = await _client
-            .from('user_follows')
-            .select('following_id')
-            .eq('follower_id', userId)
-            .eq('target_type', 'user');
-        final friendSet = (friendIds as List)
-            .map((r) => r['following_id']?.toString() ?? '')
-            .toSet();
-        final friendRows = rows
-            .where((r) => friendSet.contains(r['user_id']?.toString()))
-            .toList();
-        friendCount = friendRows.length;
-        friendAvatars = friendRows
-            .map((r) {
-              final p = r['profiles'];
-              return p is Map ? (p['avatar_url']?.toString() ?? '') : '';
-            })
-            .where((s) => s.isNotEmpty)
-            .take(3)
-            .toList();
-      }
-
       final summary = EventSocialSummary(
         goingCount: totalGoing,
-        friendCount: friendCount,
-        friendAvatars: friendAvatars,
+        // user_follows is unilateral following, not friendship. Until a
+        // friendship table/RPC is present, never label followers as friends.
+        friendCount: 0,
+        friendAvatars: const [],
         publicAvatars: publicAvatars,
       );
       _summaryCache[eventId] = summary;
@@ -259,6 +235,61 @@ class SocialRepository {
     await _unfollowTarget(organizerId, 'organizer');
   }
 
+  Future<String> sendFriendRequest(String recipientId) async {
+    final result = await _client
+        .rpc('send_friend_request', params: {'p_recipient_id': recipientId});
+    return result.toString();
+  }
+
+  Future<void> acceptFriendRequest(String requestId) =>
+      _client.rpc('accept_friend_request', params: {'p_request_id': requestId});
+
+  Future<void> declineFriendRequest(String requestId) => _client
+      .rpc('decline_friend_request', params: {'p_request_id': requestId});
+
+  Future<void> cancelFriendRequest(String requestId) =>
+      _client.rpc('cancel_friend_request', params: {'p_request_id': requestId});
+
+  Future<List<Map<String, dynamic>>> incomingFriendRequests() async {
+    final userId = _client.auth.currentUser?.id;
+    if (userId == null) return const [];
+    final rows = await _client
+        .from('friend_requests')
+        .select()
+        .eq('recipient_id', userId)
+        .eq('status', 'pending')
+        .order('created_at', ascending: false);
+    return rows
+        .map<Map<String, dynamic>>((row) => Map<String, dynamic>.from(row))
+        .toList(growable: false);
+  }
+
+  Future<List<Map<String, dynamic>>> outgoingFriendRequests() async {
+    final userId = _client.auth.currentUser?.id;
+    if (userId == null) return const [];
+    final rows = await _client
+        .from('friend_requests')
+        .select()
+        .eq('requester_id', userId)
+        .eq('status', 'pending')
+        .order('created_at', ascending: false);
+    return rows
+        .map<Map<String, dynamic>>((row) => Map<String, dynamic>.from(row))
+        .toList(growable: false);
+  }
+
+  Future<List<Map<String, dynamic>>> friends() async {
+    final userId = _client.auth.currentUser?.id;
+    if (userId == null) return const [];
+    final rows = await _client
+        .from('friendships')
+        .select()
+        .or('user_low_id.eq.$userId,user_high_id.eq.$userId');
+    return rows
+        .map<Map<String, dynamic>>((row) => Map<String, dynamic>.from(row))
+        .toList(growable: false);
+  }
+
   Future<void> _unfollowTarget(String targetId, String targetType) async {
     final userId = _client.auth.currentUser?.id;
     if (userId == null) throw const AuthException('Sign in required.');
@@ -379,19 +410,24 @@ class SocialRepository {
     final userId = _client.auth.currentUser?.id;
     if (userId == null) return const [];
     try {
-      final following = await getFollowing();
-      final followers = await getFollowers();
-      final followerIds = followers.map((f) => f.userId).toSet();
-      return following
-          .where((f) => followerIds.contains(f.userId))
-          .map((f) => UserProfileCard(
-                userId: f.userId,
-                displayName: f.displayName,
-                avatarUrl: f.avatarUrl,
-                isFollowing: true,
-                isFriend: true,
-              ))
-          .toList();
+      final rows = await friends();
+      final ids = rows.map((row) {
+        final low = row['user_low_id']?.toString();
+        return low == userId
+            ? row['user_high_id']?.toString() ?? ''
+            : low ?? '';
+      }).where((id) => id.isNotEmpty).toList();
+      if (ids.isEmpty) return const [];
+      final profiles = await _client
+          .from('profiles')
+          .select('id, display_name, avatar_url')
+          .inFilter('id', ids);
+      return (profiles as List).map((row) => UserProfileCard(
+            userId: row['id'].toString(),
+            displayName: row['display_name']?.toString() ?? 'User',
+            avatarUrl: row['avatar_url']?.toString(),
+            isFriend: true,
+          )).toList(growable: false);
     } catch (e) {
       if (kDebugMode) debugPrint('[social] getFriends failed: $e');
     }

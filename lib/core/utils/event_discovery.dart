@@ -8,7 +8,6 @@ bool _isProductionEvent(EventModel event) {
     'cancelled',
     'completed',
     'draft',
-    'sold_out',
     'postponed',
     'deleted',
   }.contains(status);

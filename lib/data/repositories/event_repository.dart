@@ -9,16 +9,22 @@ import '../models/event_partner.dart';
 import '../models/event_model.dart';
 import '../models/event_list_response.dart';
 import '../services/supabase_event_service.dart';
+import '../services/offline_store.dart';
 
 class EventRepository {
-  EventRepository({SupabaseEventService? service, SupabaseClient? client})
-      : _service = service ?? SupabaseEventService(client: client),
-        _client = client;
+  EventRepository({
+    SupabaseEventService? service,
+    SupabaseClient? client,
+    OfflineStore? offlineStore,
+  })  : _service = service ?? SupabaseEventService(client: client),
+        _client = client,
+        _offlineStore = offlineStore ?? createOfflineStore();
 
   final SupabaseEventService _service;
   final SupabaseClient? _client;
+  final OfflineStore _offlineStore;
   final Map<String, EventListResponse> _cache = {};
-
+  final Map<String, Future<EventListResponse>> _inFlight = {};
   SupabaseClient get _supabaseClient => _client ?? Supabase.instance.client;
 
   Future<EventListResponse> getEvents({
@@ -36,28 +42,63 @@ class EventRepository {
     final key =
         '$categoryId|$query|$locationAddress|$startDateRangeStart|$startDateRangeEnd|$isFree|$page';
     final cached = _cache[key];
-    if (!forceRefresh && cached != null) return cached;
+    if (!forceRefresh && cached != null) {
+      return _activeResponse(cached);
+    }
+    if (!forceRefresh) {
+      final pending = _inFlight[key];
+      if (pending != null) return _activeResponse(await pending);
+    }
+    final request = _fetchAndCache(
+      key: key,
+      categoryId: categoryId,
+      query: query,
+      locationAddress: locationAddress,
+      startDateRangeStart: startDateRangeStart,
+      startDateRangeEnd: startDateRangeEnd,
+      isFree: isFree,
+      page: page,
+    );
+    _inFlight[key] = request;
     try {
-      final response = await _service.fetchEvents(
-        category: categoryId,
-        query: query,
-        city: locationAddress,
-        startDate: startDateRangeStart,
-        endDate: startDateRangeEnd,
-        isFree: isFree,
-        page: page,
-      );
-      _cache[key] = response;
-      await _persist(key, response);
-      return response;
+      return await request;
     } catch (_) {
       final offline = await _readPersisted(key, page);
       if (offline != null) {
-        _cache[key] = offline;
-        return offline;
+        final active = _activeResponse(offline);
+        _cache[key] = active;
+        return active;
       }
       rethrow;
+    } finally {
+      if (identical(_inFlight[key], request)) _inFlight.remove(key);
     }
+  }
+
+  Future<EventListResponse> _fetchAndCache({
+    required String key,
+    String? categoryId,
+    String? query,
+    String? locationAddress,
+    String? startDateRangeStart,
+    String? startDateRangeEnd,
+    bool? isFree,
+    required int page,
+  }) async {
+    final response = await _service
+        .fetchEvents(
+          category: categoryId,
+          query: query,
+          city: locationAddress,
+          startDate: startDateRangeStart,
+          endDate: startDateRangeEnd,
+          isFree: isFree,
+          page: page,
+        )
+        .timeout(const Duration(seconds: 15));
+    _cache[key] = response;
+    await _persist(key, response);
+    return response;
   }
 
   Future<EventModel> getEventById(String eventId) =>
@@ -100,6 +141,22 @@ class EventRepository {
   Future<List<EventModel>> getEventsByIds(Iterable<String> eventIds) =>
       _service.fetchEventsByIds(eventIds);
 
+  EventListResponse _activeResponse(EventListResponse response) {
+    final active = response.events
+        .where((event) => event.isPubliclyActive)
+        .toList(growable: false);
+    return EventListResponse(
+      events: active,
+      pagination: PaginationMeta(
+        objectCount: active.length,
+        pageNumber: response.pagination.pageNumber,
+        pageSize: response.pagination.pageSize,
+        pageCount: response.pagination.pageCount,
+        hasMoreItems: response.pagination.hasMoreItems,
+      ),
+    );
+  }
+
   Future<Map<String, int>> getStartingPrices(Iterable<String> eventIds) async {
     final ids = eventIds.toSet().toList(growable: false);
     if (ids.isEmpty) return const {};
@@ -135,7 +192,7 @@ class EventRepository {
     final origin = LatLng(latitude, longitude);
     final nearby = events.where((event) {
       final point = _pointForEvent(event);
-      return event.status == 'published' &&
+      return event.isPubliclyActive &&
           point != null &&
           distance.as(LengthUnit.Kilometer, origin, point) <= radiusKm;
     }).toList()
@@ -162,7 +219,7 @@ class EventRepository {
 
     final events = await _fetchPublishedEvents();
     final bounded = events.where((event) {
-      if (event.status != 'published') return false;
+      if (!event.isPubliclyActive) return false;
       final point = _pointForEvent(event);
       if (point == null ||
           point.latitude < southWestLat ||
@@ -200,13 +257,16 @@ class EventRepository {
       'future_times.events.${base64Url.encode(utf8.encode(key))}';
 
   Future<void> _persist(String key, EventListResponse response) async {
-    final preferences = await SharedPreferences.getInstance();
     final payload = jsonEncode({
       'saved_at': DateTime.now().toUtc().toIso8601String(),
       'events': response.events.map((event) => event.toJson()).toList(),
       'has_more': response.pagination.hasMoreItems,
     });
-    await preferences.setString(_storageKey(key), payload);
+    await _offlineStore.put(
+      namespace: 'events',
+      key: key,
+      payload: payload,
+    );
   }
 
   LatLng? _pointForEvent(EventModel event) {
@@ -232,10 +292,25 @@ class EventRepository {
 
   Future<EventListResponse?> _readPersisted(String key, int page) async {
     try {
-      final preferences = await SharedPreferences.getInstance();
-      final raw = preferences.getString(_storageKey(key));
+      var raw = await _offlineStore.get(namespace: 'events', key: key);
+      // One-time migration from the previous SharedPreferences cache.
+      if (raw == null) {
+        final preferences = await SharedPreferences.getInstance();
+        raw = preferences.getString(_storageKey(key));
+        if (raw != null) {
+          await _offlineStore.put(
+            namespace: 'events',
+            key: key,
+            payload: raw,
+          );
+          await preferences.remove(_storageKey(key));
+        }
+      }
       if (raw == null) return null;
       final payload = jsonDecode(raw) as Map<String, dynamic>;
+      if (DateTime.tryParse(payload['saved_at']?.toString() ?? '') == null) {
+        return null;
+      }
       final rows = payload['events'] as List<dynamic>?;
       if (rows == null) return null;
       final events = rows

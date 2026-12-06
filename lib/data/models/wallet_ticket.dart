@@ -39,6 +39,42 @@ class WalletTicket {
   /// Returns the database QR code or a deterministic fallback for viewable tickets.
   String get effectiveQrPayload => qrPayload ?? 'FTE:$eventId:$ticketNumber';
 
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'ticket_number': ticketNumber,
+        'event_id': eventId,
+        'status': status,
+        'issued_at': issuedAt.toIso8601String(),
+        'checked_in_at': checkedInAt?.toIso8601String(),
+        'gate': gate,
+        'attendee_name': attendeeName,
+        'attendee_email': attendeeEmail,
+        'event_title': eventTitle,
+        'event_start': eventStart?.toIso8601String(),
+        'venue': venue,
+        'image_url': imageUrl,
+        'ticket_type': ticketType,
+        'qr_code': qrPayload,
+      };
+
+  factory WalletTicket.fromJson(Map<String, dynamic> json) => WalletTicket(
+        id: json['id'].toString(),
+        ticketNumber: json['ticket_number'].toString(),
+        eventId: json['event_id'].toString(),
+        status: json['status']?.toString() ?? 'issued',
+        issuedAt: DateTime.parse(json['issued_at'].toString()),
+        checkedInAt: DateTime.tryParse(json['checked_in_at']?.toString() ?? ''),
+        gate: _nonEmpty(json['gate']),
+        attendeeName: json['attendee_name']?.toString() ?? 'Ticket holder',
+        attendeeEmail: json['attendee_email']?.toString() ?? '',
+        eventTitle: json['event_title']?.toString() ?? 'Event',
+        eventStart: DateTime.tryParse(json['event_start']?.toString() ?? ''),
+        venue: json['venue']?.toString() ?? 'Venue TBA',
+        imageUrl: json['image_url']?.toString() ?? '',
+        ticketType: json['ticket_type']?.toString() ?? 'General Admission',
+        qrPayload: _nonEmpty(json['qr_code']),
+      );
+
   factory WalletTicket.fromSupabase(Map<String, dynamic> row) {
     final eventRaw = row['events'];
     final Map<String, dynamic> event = eventRaw is Map<String, dynamic>

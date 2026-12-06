@@ -215,6 +215,15 @@ class _ServiceDetails extends StatelessWidget {
             minimumSize: const Size.fromHeight(52),
           ),
         ),
+        const SizedBox(height: 10),
+        OutlinedButton.icon(
+          onPressed: () => context.push('/hire-request/${service.id}'),
+          icon: const Icon(Icons.shopping_bag_outlined),
+          label: const Text('Hire independently'),
+          style: OutlinedButton.styleFrom(
+            minimumSize: const Size.fromHeight(52),
+          ),
+        ),
       ],
     );
   }

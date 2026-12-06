@@ -4,12 +4,15 @@ import '../../data/models/payment_transaction.dart';
 import '../../services/payments/payment_exception.dart';
 import '../../services/payments/payment_gateway.dart';
 import '../../services/payments/payment_gateway_registry.dart';
+import '../services/connectivity_service.dart';
 
 class PaymentRepository {
-  PaymentRepository({SupabaseClient? client})
-      : _client = client ?? Supabase.instance.client;
+  PaymentRepository({SupabaseClient? client, ConnectivityService? connectivity})
+      : _client = client ?? Supabase.instance.client,
+        _connectivity = connectivity;
 
   final SupabaseClient _client;
+  final ConnectivityService? _connectivity;
 
   String get clientUserId {
     final userId = _client.auth.currentUser?.id;
@@ -27,6 +30,10 @@ class PaymentRepository {
     required String gatewayId,
     required String relatedEntityId,
   }) async {
+    if (_connectivity?.isOffline == true) {
+      throw PaymentException(
+          'offline', 'An internet connection is required to make payments.');
+    }
     final reference =
         '${purpose.name}:$relatedEntityId:$userId:${DateTime.now().millisecondsSinceEpoch}';
     final existing = await _client

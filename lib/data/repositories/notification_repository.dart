@@ -1,12 +1,17 @@
+import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../models/social_models.dart';
+import '../services/offline_store.dart';
 
 class NotificationRepository extends ChangeNotifier {
-  NotificationRepository({SupabaseClient? client})
-      : _client = client ?? Supabase.instance.client;
+  NotificationRepository({SupabaseClient? client, OfflineStore? offlineStore})
+      : _client = client ?? Supabase.instance.client,
+        _offlineStore = offlineStore ?? createOfflineStore();
 
   final SupabaseClient _client;
+  final OfflineStore _offlineStore;
+  Future<List<NotificationModel>>? _inFlight;
   List<NotificationModel> _notifications = [];
   bool _isLoading = false;
   String? _lastError;
@@ -24,7 +29,18 @@ class NotificationRepository extends ChangeNotifier {
       notifyListeners();
       return const [];
     }
+    final pending = _inFlight;
+    if (pending != null) return pending;
+    final request = _fetchForUser(userId);
+    _inFlight = request;
+    try {
+      return await request;
+    } finally {
+      if (identical(_inFlight, request)) _inFlight = null;
+    }
+  }
 
+  Future<List<NotificationModel>> _fetchForUser(String userId) async {
     _isLoading = true;
     _lastError = null;
     notifyListeners();
@@ -35,15 +51,36 @@ class NotificationRepository extends ChangeNotifier {
           .select('*')
           .eq('user_id', userId)
           .order('created_at', ascending: false)
-          .limit(40);
+          .limit(40)
+          .timeout(const Duration(seconds: 15));
 
       _notifications = (rows as List)
           .map((row) =>
               NotificationModel.fromJson(Map<String, dynamic>.from(row as Map)))
           .toList();
+      await _offlineStore.put(
+        namespace: 'notifications',
+        key: 'recent',
+        userId: userId,
+        payload: jsonEncode(rows),
+      );
     } catch (e) {
-      _lastError = 'Notifications could not be loaded. Please try again.';
-      if (kDebugMode) debugPrint('[notifications] query error: $e');
+      final raw = await _offlineStore.get(
+          namespace: 'notifications', key: 'recent', userId: userId);
+      if (raw != null) {
+        try {
+          final rows = jsonDecode(raw) as List<dynamic>;
+          _notifications = rows
+              .map((row) => NotificationModel.fromJson(
+                  Map<String, dynamic>.from(row as Map)))
+              .toList();
+          _lastError = 'Showing saved notifications. Connect to refresh.';
+        } catch (_) {
+          _lastError = 'Notifications could not be loaded. Please try again.';
+        }
+      } else {
+        _lastError = 'Notifications could not be loaded. Please try again.';
+      }
     } finally {
       _isLoading = false;
       notifyListeners();
@@ -53,10 +90,16 @@ class NotificationRepository extends ChangeNotifier {
 
   Future<void> markAsRead(String notificationId) async {
     try {
-      await _client.from('notifications').update({
-        'read': true,
-        'read_at': DateTime.now().toUtc().toIso8601String(),
-      }).eq('id', notificationId);
+      final userId = _client.auth.currentUser?.id;
+      if (userId == null) return;
+      await _client
+          .from('notifications')
+          .update({
+            'read': true,
+            'read_at': DateTime.now().toUtc().toIso8601String(),
+          })
+          .eq('id', notificationId)
+          .eq('user_id', userId);
       _notifications = _notifications.map((n) {
         if (n.id == notificationId) {
           return NotificationModel(
@@ -65,6 +108,8 @@ class NotificationRepository extends ChangeNotifier {
             body: n.body,
             type: n.type,
             eventId: n.eventId,
+            entityType: n.entityType,
+            entityId: n.entityId,
             payload: n.payload,
             read: true,
             createdAt: n.createdAt,
@@ -97,6 +142,8 @@ class NotificationRepository extends ChangeNotifier {
               body: n.body,
               type: n.type,
               eventId: n.eventId,
+              entityType: n.entityType,
+              entityId: n.entityId,
               payload: n.payload,
               read: true,
               createdAt: n.createdAt,
@@ -107,7 +154,13 @@ class NotificationRepository extends ChangeNotifier {
 
   Future<void> deleteNotification(String notificationId) async {
     try {
-      await _client.from('notifications').delete().eq('id', notificationId);
+      final userId = _client.auth.currentUser?.id;
+      if (userId == null) return;
+      await _client
+          .from('notifications')
+          .delete()
+          .eq('id', notificationId)
+          .eq('user_id', userId);
       _notifications =
           _notifications.where((item) => item.id != notificationId).toList();
       notifyListeners();

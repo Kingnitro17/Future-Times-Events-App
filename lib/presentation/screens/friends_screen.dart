@@ -141,7 +141,7 @@ class _FriendsScreenState extends State<FriendsScreen>
                   children: [
                     _buildUserList(_friends,
                         emptyMsg:
-                            'No mutual friends yet. Follow users back to become friends!'),
+                            'No accepted friendships yet. Send a friend request to connect.'),
                     _buildUserList(_following,
                         emptyMsg: 'You are not following anyone yet.'),
                     _buildUserList(_followers, emptyMsg: 'No followers yet.'),

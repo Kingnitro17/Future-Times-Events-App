@@ -32,6 +32,7 @@ class RealtimeService {
   final SupabaseClient _client;
 
   RealtimeChannel? _channel;
+  String? _channelUserId;
 
   void _onAuthChanged() {
     final user = _auth.user;
@@ -43,7 +44,8 @@ class RealtimeService {
   }
 
   void _subscribe(String userId) {
-    if (_channel != null) return;
+    if (_channel != null && _channelUserId == userId) return;
+    _unsubscribe();
     try {
       _channel = _client
           .channel('public:app_realtime:$userId')
@@ -93,6 +95,7 @@ class RealtimeService {
             callback: (payload) => _notifications.fetchNotifications(),
           );
       _channel?.subscribe();
+      _channelUserId = userId;
     } catch (e) {
       if (kDebugMode) debugPrint('[realtime] subscription error: $e');
     }
@@ -103,6 +106,7 @@ class RealtimeService {
       _client.removeChannel(_channel!);
       _channel = null;
     }
+    _channelUserId = null;
   }
 
   void dispose() {
