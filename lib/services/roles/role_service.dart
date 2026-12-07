@@ -12,6 +12,25 @@ class RoleService {
   final SupabaseClient _client;
   final Map<String, String> _roles = <String, String>{};
 
+  static const attendeeRole = 'attendee';
+  static const hostRole = 'host';
+  static const eventManagerRole = 'event_manager';
+  static const adminRole = 'admin';
+  static const superAdminRole = 'super_admin';
+
+  static const supportedRoles = {
+    attendeeRole,
+    hostRole,
+    eventManagerRole,
+    adminRole,
+    superAdminRole,
+  };
+
+  static String normalizeRole(Object? value) {
+    final role = value?.toString().trim();
+    return supportedRoles.contains(role) ? role! : attendeeRole;
+  }
+
   String? cachedRole(String userId) => _roles[userId];
 
   Future<String> getRole(String userId) async {
@@ -26,11 +45,11 @@ class RoleService {
           .select('role')
           .eq('id', userId)
           .maybeSingle();
-      final role = row?['role']?.toString() ?? 'user';
+      final role = normalizeRole(row?['role']);
       _roles[userId] = role;
       return role;
     } catch (_) {
-      return 'user';
+      return attendeeRole;
     }
   }
 
@@ -41,9 +60,9 @@ class RoleService {
           .select('role')
           .eq('id', userId)
           .maybeSingle();
-      _roles[userId] = row?['role']?.toString() ?? 'user';
+      _roles[userId] = normalizeRole(row?['role']);
     } catch (_) {
-      _roles[userId] = 'user';
+      _roles[userId] = attendeeRole;
     }
   }
 
@@ -57,7 +76,10 @@ class RoleService {
 
   Future<bool> isOrganizer(String userId) async {
     final role = await getRole(userId);
-    return role == 'organizer' || role == 'super_admin';
+    return role == hostRole ||
+        role == eventManagerRole ||
+        role == adminRole ||
+        role == superAdminRole;
   }
 
   Future<bool> isSuperAdmin(String userId) async {

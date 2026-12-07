@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'dart:async';
 import '../../core/theme/app_colors.dart';
 import '../../data/repositories/social_repository.dart';
+import '../../data/models/social_models.dart';
 
 class NetworkScreen extends StatefulWidget {
   const NetworkScreen({super.key, required this.repository});
@@ -17,6 +19,9 @@ class _NetworkScreenState extends State<NetworkScreen>
   List<Map<String, dynamic>> _outgoing = const [];
   List<dynamic> _friends = const [];
   List<dynamic> _following = const [];
+  List<UserProfileCard> _suggestedAttendees = const [];
+  List<OrganizerModel> _suggestedOrganizers = const [];
+  Timer? _searchDebounce;
   bool _loading = true;
   @override
   void initState() {
@@ -32,6 +37,8 @@ class _NetworkScreenState extends State<NetworkScreen>
       widget.repository.outgoingFriendRequests(),
       widget.repository.getFriends(),
       widget.repository.getFollowingOrganizers(),
+      widget.repository.discoverAttendees(),
+      widget.repository.discoverOrganizers(),
     ]);
     if (!mounted) return;
     setState(() {
@@ -39,6 +46,8 @@ class _NetworkScreenState extends State<NetworkScreen>
       _outgoing = result[1] as List<Map<String, dynamic>>;
       _friends = result[2] as List<dynamic>;
       _following = result[3] as List<dynamic>;
+      _suggestedAttendees = result[4] as List<UserProfileCard>;
+      _suggestedOrganizers = result[5] as List<OrganizerModel>;
       _loading = false;
     });
   }
@@ -47,6 +56,7 @@ class _NetworkScreenState extends State<NetworkScreen>
   void dispose() {
     _tabs.dispose();
     _search.dispose();
+    _searchDebounce?.cancel();
     super.dispose();
   }
 
@@ -147,35 +157,44 @@ class _NetworkScreenState extends State<NetworkScreen>
             controller: _search,
             decoration: const InputDecoration(
                 prefixIcon: Icon(Icons.search), hintText: 'Search people'),
-            onSubmitted: (value) async {
-              final users = await widget.repository.searchUsers(value);
-              if (!mounted) return;
-              showModalBottomSheet(
-                context: context,
-                builder: (_) => ListView(
-                  padding: const EdgeInsets.all(16),
-                  children: users
-                      .map((user) => ListTile(
-                            title: Text(user.displayName),
-                            trailing: FilledButton(
-                              onPressed: () async {
-                                await widget.repository
-                                    .sendFriendRequest(user.userId);
-                                if (!mounted) return;
-                                Navigator.pop(context);
-                                await _load();
-                              },
-                              child: const Text('Add friend'),
-                            ),
-                          ))
-                      .toList(),
-                ),
-              );
+            onChanged: (value) {
+              _searchDebounce?.cancel();
+              _searchDebounce =
+                  Timer(const Duration(milliseconds: 300), () async {
+                final users = value.trim().isEmpty
+                    ? await widget.repository.discoverAttendees()
+                    : await widget.repository.searchUsers(value);
+                if (!mounted) return;
+                setState(() => _suggestedAttendees = users);
+              });
             },
           ),
-          const SizedBox(height: 24),
-          const Text('Search authorized profiles to send a friend request.',
-              textAlign: TextAlign.center),
+          const SizedBox(height: 12),
+          Expanded(
+              child: ListView(children: [
+            const Text('Discover attendees',
+                style: TextStyle(fontWeight: FontWeight.w800)),
+            ..._suggestedAttendees.map((user) => ListTile(
+                title: Text(user.displayName),
+                trailing: FilledButton(
+                    onPressed: () async {
+                      await widget.repository.sendFriendRequest(user.userId);
+                      await _load();
+                    },
+                    child: const Text('Add friend')))),
+            const SizedBox(height: 16),
+            const Text('Discover organizers',
+                style: TextStyle(fontWeight: FontWeight.w800)),
+            ..._suggestedOrganizers.map((organizer) => ListTile(
+                title: Text(organizer.name),
+                subtitle: Text(organizer.location ?? ''),
+                trailing: FilledButton(
+                    onPressed: () async {
+                      await widget.repository.followOrganizer(organizer.id);
+                      await _load();
+                    },
+                    child: const Text('Follow')))),
+          ])),
         ]),
       );
 }

@@ -57,7 +57,10 @@ class _SpacesScreenState extends State<SpacesScreen> {
   @override
   Widget build(BuildContext context) {
     final role = widget.authRepository.currentRole;
-    final canOrganizer = role == 'organizer' || role == 'super_admin';
+    final canOrganizer = role == 'host' ||
+        role == 'event_manager' ||
+        role == 'admin' ||
+        role == 'super_admin';
     return FutureBuilder<bool>(
       future: _adminAccess,
       builder: (context, snapshot) {

@@ -132,7 +132,8 @@ class AuthRepository extends ChangeNotifier {
     // Profile enrichment has settled, so release the Profile screen loading state
     // and let it paint the signed-in profile instead of the shimmer.
     _profileLoading = false;
-    RoleService().setRole(_user!.id, _profile?['role']?.toString() ?? 'user');
+    RoleService()
+        .setRole(_user!.id, RoleService.normalizeRole(_profile?['role']));
     notifyListeners();
   }
 

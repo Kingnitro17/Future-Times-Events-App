@@ -10,8 +10,10 @@ import '../../../data/repositories/auth_repository.dart';
 import '../../../services/roles/role_service.dart';
 
 const _roleLabels = <String, String>{
-  'user': 'User',
-  'organizer': 'Organizer',
+  'attendee': 'Attendee',
+  'host': 'Host',
+  'event_manager': 'Event manager',
+  'admin': 'Admin',
   'super_admin': 'Super admin',
 };
 
@@ -298,7 +300,7 @@ class _UserTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final role = user['role']?.toString() ?? 'user';
+    final role = user['role']?.toString() ?? 'attendee';
     final email = user['email']?.toString();
     final joined = DateTime.tryParse(user['created_at']?.toString() ?? '');
     return ListTile(
@@ -357,7 +359,7 @@ class _RoleBadge extends StatelessWidget {
   Widget build(BuildContext context) {
     final color = switch (role) {
       'super_admin' => AppColors.error,
-      'organizer' => AppColors.purple,
+      'host' || 'event_manager' => AppColors.purple,
       _ => AppColors.textMuted,
     };
     return Container(

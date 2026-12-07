@@ -56,12 +56,14 @@ class AdminRepository {
 
     return {
       'total_events': events.length,
-      'published_events': countEvents(const {'published', 'live', 'ended'}),
+      'published_events': countEvents(const {'published', 'sold_out'}),
       'pending_reviews': countEvents(const {'pending_review'}),
       'total_users': profiles.length,
       'total_organizers': profiles
           .where((profile) =>
-              profile['role'] == 'organizer' ||
+              profile['role'] == 'host' ||
+              profile['role'] == 'event_manager' ||
+              profile['role'] == 'admin' ||
               profile['role'] == 'super_admin')
           .length,
       'tickets_sold': sold.length,
@@ -415,6 +417,11 @@ class AdminRepository {
   }
 
   Future<void> forcePublishEvent(String eventId) async {
-    await _client.rpc('publish_event', params: {'p_event_id': eventId});
+    await _client.rpc('admin_publish_event', params: {'p_event_id': eventId});
+  }
+
+  Future<void> approveAndPublishEvent(String eventId) async {
+    await _client.rpc('admin_approve_and_publish_event',
+        params: {'p_event_id': eventId});
   }
 }

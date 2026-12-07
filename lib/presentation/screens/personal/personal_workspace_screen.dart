@@ -201,7 +201,18 @@ class _PersonalWorkspaceScreenState extends State<PersonalWorkspaceScreen> {
                             onPressed: () => context.push('/network')),
                         ActionChip(
                             label: const Text('Discover'),
-                            onPressed: () => context.push('/explore'))
+                            onPressed: () => context.push('/explore')),
+                        ActionChip(
+                            label: const Text('Future Together'),
+                            onPressed: () => context.push('/future-together')),
+                        ActionChip(
+                            label: const Text('Conversations'),
+                            onPressed: () =>
+                                context.push('/future-together/conversations')),
+                        ActionChip(
+                            label: const Text('Manage invitations'),
+                            onPressed: () =>
+                                context.push('/future-together/manage'))
                       ]),
                       const SizedBox(height: 14),
                       Expanded(

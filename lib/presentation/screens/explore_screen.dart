@@ -47,7 +47,6 @@ class _ExploreScreenState extends State<ExploreScreen> {
   bool? _isFree;
   DateTime? _startDate;
   DateTime? _endDate;
-  bool _showMap = false;
 
   @override
   void initState() {
@@ -396,16 +395,6 @@ class _ExploreScreenState extends State<ExploreScreen> {
                             ),
                           ],
                           const SizedBox(height: 12),
-                          SegmentedButton<bool>(
-                            showSelectedIcon: false,
-                            segments: const [
-                              ButtonSegment(value: true, label: Text('List')),
-                              ButtonSegment(value: false, label: Text('Map')),
-                            ],
-                            selected: {_showMap ? false : true},
-                            onSelectionChanged: (selection) =>
-                                setState(() => _showMap = !selection.first),
-                          ),
                         ],
                       ),
                     ),
@@ -448,13 +437,6 @@ class _ExploreScreenState extends State<ExploreScreen> {
                           });
                           context.read<EventBloc>().add(const ClearFilters());
                         },
-                      ),
-                    )
-                  else if (_showMap)
-                    SliverToBoxAdapter(
-                      child: _MapPreview(
-                        events: filtered,
-                        savedEventsRepository: widget.savedEventsRepository,
                       ),
                     )
                   else

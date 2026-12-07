@@ -36,6 +36,13 @@ class NotificationDestinationResolver {
       );
     }
     if (notification.entityType == 'friend_request') return '/network';
+    if (notification.entityType == 'future_together_invitation' ||
+        notification.entityType == 'future_together_response') {
+      return '/future-together';
+    }
+    if (notification.entityType == 'future_together_conversation') {
+      return '/future-together/conversations';
+    }
     if (notification.entityType == 'service_quotation') {
       final quotationId = notification.entityId;
       if (quotationId == null || quotationId.isEmpty) return null;

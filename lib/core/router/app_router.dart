@@ -84,6 +84,9 @@ import '../../presentation/screens/ft_services/ft_services_list_screen.dart';
 import '../../presentation/screens/ft_services/ft_service_detail_screen.dart';
 import '../../presentation/screens/product_preorder_screen.dart';
 import '../../presentation/screens/network_screen.dart';
+import '../../presentation/screens/future_together_screen.dart';
+import '../../presentation/screens/future_together_conversations_screen.dart';
+import '../../presentation/screens/future_together_management_screen.dart';
 import '../../presentation/screens/hire_request_screen.dart';
 import '../../presentation/screens/my_hires_screen.dart';
 import '../../presentation/screens/hire_detail_screen.dart';
@@ -334,9 +337,12 @@ String? _organizerToolsRedirect(
     AuthRepository authRepository, GoRouterState state) {
   final role = authRepository.currentRole;
   if (role == null && authRepository.profileLoading) return null;
-  if (role != 'organizer' && role != 'super_admin') return '/profile';
+  if (role != 'host' &&
+      role != 'event_manager' &&
+      role != 'admin' &&
+      role != 'super_admin') return '/profile';
 
-  if (role == 'organizer') {
+  if (role == 'host' || role == 'event_manager') {
     final avatarUrl = authRepository.profile?['avatar_url']?.toString() ??
         authRepository.user?.userMetadata?['avatar_url']?.toString();
     if (avatarUrl == null || avatarUrl.trim().isEmpty) {
@@ -597,6 +603,20 @@ GoRouter buildAppRouter({
       GoRoute(
         path: '/network',
         builder: (_, __) => NetworkScreen(repository: socialRepository),
+      ),
+      GoRoute(
+        path: '/future-together',
+        builder: (_, __) => FutureTogetherScreen(repository: socialRepository),
+      ),
+      GoRoute(
+        path: '/future-together/conversations',
+        builder: (_, __) =>
+            FutureTogetherConversationsScreen(repository: socialRepository),
+      ),
+      GoRoute(
+        path: '/future-together/manage',
+        builder: (_, __) =>
+            FutureTogetherManagementScreen(repository: socialRepository),
       ),
       GoRoute(
         path: '/spaces',
